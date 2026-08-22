@@ -143,12 +143,14 @@ func (s *CaseService) Analyze(id uint, request dto.AnalyzeCaseRequest, actor Act
 	}
 	differences, analysisErr := s.compareEvents(item, tolerance, loss)
 	if analysisErr != nil {
-		_ = s.store.Transaction(func(tx *repository.Store) error {
+		if err := s.store.Transaction(func(tx *repository.Store) error {
 			if err := tx.Cases.SaveAnalysis(item.ID, constants.CaseDraft, map[string]any{"analysis_error": analysisErr.Error()}); err != nil {
 				return err
 			}
 			return tx.Audits.Create(audit(actor, "case.analysis_failed", "LocalizationCase", item.ID, &item.RouteID, "{}", snapshot(map[string]any{"error": analysisErr.Error()})))
-		})
+		}); err != nil {
+			return item, internal("record case analysis failure", err)
+		}
 		return item, &AppError{CodeAlgorithmInput, http.StatusUnprocessableEntity, "case analysis could not be completed", analysisErr}
 	}
 	encoded, _ := json.Marshal(differences)

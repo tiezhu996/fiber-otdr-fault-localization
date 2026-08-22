@@ -70,16 +70,19 @@ func (s *EventService) Detect(traceID uint, request dto.DetectEventsRequest, act
 		events = append(events, model.EventMarker{TraceID: trace.ID, DistanceM: item.DistanceM, EventType: item.Type, InsertionLossDB: item.InsertionLossDB, ReflectanceDB: item.ReflectanceDB, Confidence: item.Confidence, AlgorithmEventType: item.Type, AlgorithmDistanceM: item.DistanceM, AlgorithmInsertionLossDB: item.InsertionLossDB})
 	}
 	processed, _ := json.Marshal(filtered)
-	if err := s.store.Events.ReplaceForTrace(trace.ID, events); err != nil {
-		return dto.DetectionSummary{}, internal("save detected events failed", err)
-	}
-	_ = s.store.Transaction(func(tx *repository.Store) error {
+	err = s.store.Transaction(func(tx *repository.Store) error {
+		if err := tx.Events.ReplaceForTrace(trace.ID, events); err != nil {
+			return err
+		}
 		if err := tx.Traces.UpdateProcessing(trace.ID, datatypes.JSON(processed), noise, window, threshold, merge); err != nil {
 			return err
 		}
 		params := map[string]any{"denoise_window": window, "peak_threshold_db": threshold, "merge_window": merge, "noise_floor_db": noise, "detected": len(events), "rejected_out_of_bounds": rejected}
 		return tx.Audits.Create(audit(actor, "trace.events_detected", "TraceCapture", trace.ID, &route.ID, "{}", snapshot(params)))
 	})
+	if err != nil {
+		return dto.DetectionSummary{}, internal("save detected events failed", err)
+	}
 	return dto.DetectionSummary{TraceID: trace.ID, DetectedCount: len(events), NoiseFloorDB: noise, ThresholdDB: threshold, RejectedCount: rejected}, nil
 }
 

@@ -16,7 +16,7 @@ func (r *AuditRepository) Create(entry *model.AuditLog) error {
 		return fmt.Errorf("audit request id is required")
 	}
 	if err := r.db.Create(entry).Error; err != nil {
-		return nil
+		return fmt.Errorf("create audit log: %w", err)
 	}
 	return nil
 }

@@ -12,16 +12,21 @@ import (
 type EventRepository struct{ db *gorm.DB }
 
 func (r *EventRepository) ReplaceForTrace(traceID uint, events []model.EventMarker) error {
-	if len(events) == 0 {
+	return r.db.Transaction(func(tx *gorm.DB) error {
+		// Always clear the previous auto-detected events for this trace,
+		// even when the new detection yields zero events. Reviewed events are
+		// preserved by design so manual review work is not lost on re-runs.
+		if err := tx.Where("trace_id = ? AND reviewed = ?", traceID, false).Delete(&model.EventMarker{}).Error; err != nil {
+			return fmt.Errorf("clear unreviewed events: %w", err)
+		}
+		if len(events) == 0 {
+			return nil
+		}
+		if err := tx.Create(&events).Error; err != nil {
+			return fmt.Errorf("create detected events: %w", err)
+		}
 		return nil
-	}
-	if err := r.db.Where("trace_id = ? AND reviewed = ?", traceID, false).Delete(&model.EventMarker{}).Error; err != nil {
-		return fmt.Errorf("clear unreviewed events: %w", err)
-	}
-	if err := r.db.Create(&events).Error; err != nil {
-		return fmt.Errorf("create detected events: %w", err)
-	}
-	return nil
+	})
 }
 
 func (r *EventRepository) Get(id uint) (model.EventMarker, error) {
