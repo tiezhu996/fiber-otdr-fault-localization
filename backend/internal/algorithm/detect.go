@@ -28,7 +28,8 @@ func EstimateNoiseFloor(points []float64) (float64, error) {
 		return 0, fmt.Errorf("at least 16 samples are required for noise estimation")
 	}
 	start := len(points) * 4 / 5
-	tail := points[start:]
+	tail := make([]float64, len(points)-start)
+	copy(tail, points[start:])
 	sort.Float64s(tail)
 	mid := len(tail) / 2
 	if len(tail)%2 == 0 {
@@ -61,10 +62,13 @@ func MergePeaks(peaks []Peak, window int) ([]Peak, error) {
 	if len(peaks) == 0 {
 		return []Peak{}, nil
 	}
-	merged := peaks[:0]
+	merged := make([]Peak, 0, len(peaks))
 	current := peaks[0]
 	for _, peak := range peaks[1:] {
-		if peak.Index-current.Index <= window {
+		// Only coalesce peaks of the same direction within the window. A drop
+		// followed by a rise (or vice versa) is a genuine separate event —
+		// merging them would collapse two adjacent peaks into one.
+		if peak.Index-current.Index <= window && peak.Direction == current.Direction {
 			if peak.Magnitude > current.Magnitude {
 				current = peak
 			}
