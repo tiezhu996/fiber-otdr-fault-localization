@@ -12,7 +12,7 @@ const (
 )
 
 var eventTypes = map[EventType]struct{}{
-	EventSplice: {}, EventBend: {}, EventBreak: {}, EventEnd: {}, EventUnknown: {},
+	EventConnector: {}, EventSplice: {}, EventBend: {}, EventBreak: {}, EventEnd: {}, EventUnknown: {},
 }
 
 func (v EventType) Valid() bool {

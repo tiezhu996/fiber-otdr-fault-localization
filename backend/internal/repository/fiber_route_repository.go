@@ -22,7 +22,10 @@ func (r *FiberRouteRepository) Create(route *model.FiberRoute) error {
 func (r *FiberRouteRepository) Get(id uint) (model.FiberRoute, error) {
 	var route model.FiberRoute
 	if err := r.db.First(&route, id).Error; err != nil {
-		return route, fmt.Errorf("get fiber route: %v", err)
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return route, ErrNotFound
+		}
+		return route, fmt.Errorf("get fiber route: %w", err)
 	}
 	return route, nil
 }
@@ -59,7 +62,7 @@ func (r *FiberRouteRepository) List(query dto.RouteQuery) ([]model.FiberRoute, i
 }
 
 func (r *FiberRouteRepository) Update(route *model.FiberRoute) error {
-	result := r.db.Model(&model.FiberRoute{}).Where("id = ?", route.ID).Updates(map[string]any{"name": route.Name, "launch_connector": route.LaunchConnector})
+	result := r.db.Model(&model.FiberRoute{}).Where("id = ?", route.ID).Updates(map[string]any{"name": route.Name, "length_m": route.LengthM, "refractive_index": route.RefractiveIndex, "launch_connector": route.LaunchConnector, "route_status": route.RouteStatus})
 	if result.Error != nil {
 		return fmt.Errorf("update fiber route: %w", result.Error)
 	}
@@ -70,9 +73,12 @@ func (r *FiberRouteRepository) Update(route *model.FiberRoute) error {
 }
 
 func (r *FiberRouteRepository) SetBaseline(routeID, traceID uint) error {
-	result := r.db.Model(&model.FiberRoute{}).Update("baseline_trace_id", traceID)
+	result := r.db.Model(&model.FiberRoute{}).Where("id = ?", routeID).Update("baseline_trace_id", traceID)
 	if result.Error != nil {
 		return fmt.Errorf("set route baseline: %w", result.Error)
+	}
+	if result.RowsAffected == 0 {
+		return ErrNotFound
 	}
 	return nil
 }
