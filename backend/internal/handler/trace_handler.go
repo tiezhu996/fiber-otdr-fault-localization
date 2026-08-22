@@ -59,7 +59,7 @@ func (h *TraceHandler) Get(c *gin.Context) {
 	}
 	detail, events, err := h.service.Get(id)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": gin.H{"code": service.CodeInternal, "message": "get trace failed", "request_id": c.GetString("request_id")}})
+		fail(c, err)
 		return
 	}
 	ok(c, http.StatusOK, gin.H{"trace": detail, "events": events}, nil)

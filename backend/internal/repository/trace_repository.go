@@ -23,9 +23,9 @@ func (r *TraceRepository) Get(id uint) (model.TraceCapture, error) {
 	var trace model.TraceCapture
 	if err := r.db.First(&trace, id).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return trace, fmt.Errorf("get trace capture: %v", err)
+			return trace, ErrNotFound
 		}
-		return trace, fmt.Errorf("get trace capture: %v", err)
+		return trace, fmt.Errorf("get trace capture: %w", err)
 	}
 	return trace, nil
 }

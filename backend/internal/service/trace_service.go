@@ -2,6 +2,7 @@ package service
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
 
@@ -31,6 +32,9 @@ func (s *TraceService) Import(request dto.ImportTraceRequest, actor Actor) (mode
 		}
 	}
 	route, err := s.store.Routes.Get(request.RouteID)
+	if errors.Is(err, repository.ErrNotFound) {
+		return model.TraceCapture{}, notFound("route")
+	}
 	if err != nil {
 		return model.TraceCapture{}, internal("load route failed", err)
 	}
@@ -88,6 +92,9 @@ func (s *TraceService) List(query dto.TraceQuery) ([]model.TraceCapture, dto.Pag
 
 func (s *TraceService) Get(id uint) (dto.TraceDetail, []model.EventMarker, error) {
 	trace, err := s.store.Traces.Get(id)
+	if errors.Is(err, repository.ErrNotFound) {
+		return dto.TraceDetail{}, nil, notFound("trace")
+	}
 	if err != nil {
 		return dto.TraceDetail{}, nil, internal("get trace failed", err)
 	}
