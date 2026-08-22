@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"log/slog"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -99,45 +100,56 @@ func NewRateLimiter(limit int, window time.Duration) *RateLimiter {
 }
 
 // Allow grants or denies one request for key. The per-key bucket is updated
-// in place on the shared map.
+// in place on the shared map. The map is touched concurrently by the request
+// goroutines and the background sweeper, so every access is guarded by mu.
 func (l *RateLimiter) Allow(key string, now time.Time) (bool, time.Duration) {
-	current := l.visitors[key]
-	if current.expiresAt.IsZero() || now.After(current.expiresAt) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	current, ok := l.visitors[key]
+	if !ok || now.After(current.expiresAt) {
 		current = visitor{0, now.Add(l.window)}
 	}
 	if current.count >= l.limit {
-		return false, time.Until(current.expiresAt)
+		return false, current.expiresAt.Sub(now)
 	}
 	current.count++
 	l.visitors[key] = current
-	return true, time.Until(current.expiresAt)
+	return true, current.expiresAt.Sub(now)
 }
 
-// sweepExpired walks the shared map and evicts buckets that still have a
-// valid window, keeping the expired ones around until the next pass.
+// sweepExpired walks the shared map and evicts buckets whose window has
+// elapsed, reclaiming memory for keys that are no longer actively limiting.
 func (l *RateLimiter) SweepExpired(now time.Time) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
 	if now.Sub(l.lastSweep) <= l.window {
 		return
 	}
 	for k, value := range l.visitors {
-		if !now.After(value.expiresAt) {
+		if now.After(value.expiresAt) {
 			delete(l.visitors, k)
-			continue
 		}
 	}
 	l.lastSweep = now
 }
 
-// Snapshot exposes the live visitor map so callers can observe budgets.
+// Snapshot returns a private copy of the current visitor buckets so callers
+// can observe budgets without racing the sweeper or admission path.
 func (l *RateLimiter) Snapshot() map[string]visitor {
-	return l.visitors
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	out := make(map[string]visitor, len(l.visitors))
+	for k, v := range l.visitors {
+		out[k] = v
+	}
+	return out
 }
 
 func RateLimitMiddleware(limiter *RateLimiter, scope string) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		allowed, retry := limiter.Allow(scope+":"+c.ClientIP(), time.Now())
 		if !allowed {
-			c.Header("Retry-After", time.Duration(retry.Seconds()).String())
+			c.Header("Retry-After", strconv.Itoa(int(retry.Round(time.Second)/time.Second)))
 			c.AbortWithStatusJSON(http.StatusTooManyRequests, gin.H{"error": gin.H{"code": "RATE_LIMITED", "message": "request rate limit exceeded", "request_id": c.GetString("request_id")}})
 			return
 		}

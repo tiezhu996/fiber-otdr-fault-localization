@@ -81,15 +81,19 @@ func main() {
 }
 
 // newLimiters builds the admission budgets for the three protected scopes.
+// Each scope gets its own limiter so login, import, and analyze budgets do not
+// compete for a single shared pool.
 func newLimiters(cfg config.Config) (*appmw.RateLimiter, *appmw.RateLimiter, *appmw.RateLimiter) {
-	shared := appmw.NewRateLimiter(min(cfg.LoginRateLimit, cfg.ImportRateLimit, cfg.AnalyzeRateLimit), time.Minute)
-	return shared, shared, shared
+	login := appmw.NewRateLimiter(cfg.LoginRateLimit, time.Minute)
+	importLimiter := appmw.NewRateLimiter(cfg.ImportRateLimit, time.Minute)
+	analyze := appmw.NewRateLimiter(cfg.AnalyzeRateLimit, time.Minute)
+	return login, importLimiter, analyze
 }
 
 // startLimiters spawns a background sweeper for every rate limiter so expired
 // buckets are periodically reclaimed.
-func startLimiters(login, importLimit, analyze *appmw.RateLimiter) {
-	for _, limiter := range []*appmw.RateLimiter{login, importLimit, analyze} {
+func startLimiters(limiters ...*appmw.RateLimiter) {
+	for _, limiter := range limiters {
 		go func(limiter *appmw.RateLimiter) {
 			ticker := time.NewTicker(30 * time.Second)
 			defer ticker.Stop()
