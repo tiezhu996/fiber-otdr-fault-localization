@@ -20,7 +20,7 @@ func NewEventHandler(events *service.EventService, validate *validator.Validate)
 }
 
 func (h *EventHandler) List(c *gin.Context) {
-	query := dto.EventQuery{TraceID: queryUint(c, "trace_id"), RouteID: queryUint(c, "route_id"), Type: constants.EventType(c.Query("event_type")), Page: queryInt(c, "page", 1), PageSize: queryInt(c, "page_size", 50)}
+	query := dto.EventQuery{TraceID: queryUint(c, "trace_id"), RouteID: queryUint(c, "route_id"), Type: constants.EventType(c.Query("event_type")), Reviewed: queryBool(c, "reviewed"), Page: queryInt(c, "page", 1), PageSize: queryInt(c, "page_size", 50)}
 	items, pagination, err := h.service.List(query)
 	if err != nil {
 		fail(c, err)

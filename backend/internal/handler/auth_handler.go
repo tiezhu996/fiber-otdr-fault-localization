@@ -100,3 +100,14 @@ func queryInt(c *gin.Context, key string, fallback int) int {
 	}
 	return value
 }
+
+func queryBool(c *gin.Context, key string) *bool {
+	if c.Query(key) == "" {
+		return nil
+	}
+	value, err := strconv.ParseBool(c.Query(key))
+	if err != nil {
+		return nil
+	}
+	return &value
+}

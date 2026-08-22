@@ -29,7 +29,6 @@ func CompareBaseline(baseline, current []ComparableEvent, toleranceM, lossIncrea
 	}
 	used := make(map[int]bool)
 	differences := make([]Difference, 0)
-	var id uint
 	for _, base := range baseline {
 		match := -1
 		best := math.MaxFloat64
@@ -43,8 +42,8 @@ func CompareBaseline(baseline, current []ComparableEvent, toleranceM, lossIncrea
 			}
 		}
 		if match < 0 {
-			id = base.ID
-			differences = append(differences, Difference{Kind: "disappeared", BaselineEventID: &id, DistanceM: base.DistanceM, Confidence: round(base.Confidence * 0.9)})
+			baselineID := base.ID
+			differences = append(differences, Difference{Kind: "disappeared", BaselineEventID: &baselineID, DistanceM: base.DistanceM, Confidence: round(base.Confidence * 0.9)})
 			continue
 		}
 		used[match] = true
@@ -59,8 +58,8 @@ func CompareBaseline(baseline, current []ComparableEvent, toleranceM, lossIncrea
 		if used[i] {
 			continue
 		}
-		id = candidate.ID
-		differences = append(differences, Difference{Kind: "new", CurrentEventID: &id, DistanceM: candidate.DistanceM, LossDeltaDB: candidate.InsertionLossDB, Confidence: round(candidate.Confidence)})
+		currentID := candidate.ID
+		differences = append(differences, Difference{Kind: "new", CurrentEventID: &currentID, DistanceM: candidate.DistanceM, LossDeltaDB: candidate.InsertionLossDB, Confidence: round(candidate.Confidence)})
 	}
 	sort.Slice(differences, func(i, j int) bool {
 		if differences[i].DistanceM == differences[j].DistanceM {

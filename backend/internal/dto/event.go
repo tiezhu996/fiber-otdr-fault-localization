@@ -4,8 +4,8 @@ import "fiber-otdr-fault-localization/backend/internal/constants"
 
 type ReviewEventRequest struct {
 	EventType  constants.EventType `json:"event_type" validate:"required"`
-	DistanceM  *float64            `json:"distance_m" validate:"omitempty"`
-	ReviewNote string              `json:"review_note" validate:"required,max=1000"`
+	DistanceM  *float64            `json:"distance_m" validate:"omitempty,gte=0"`
+	ReviewNote string              `json:"review_note" validate:"required,min=3,max=1000"`
 }
 
 type EventQuery struct {
