@@ -79,12 +79,18 @@ func (s *RouteService) Update(id uint, request dto.UpdateRouteRequest, actor Act
 	if request.Name != nil {
 		after.Name = strings.TrimSpace(*request.Name)
 	}
-	after.LengthM = *request.LengthM
-	after.RefractiveIndex = *request.RefractiveIndex
+	if request.LengthM != nil {
+		after.LengthM = *request.LengthM
+	}
+	if request.RefractiveIndex != nil {
+		after.RefractiveIndex = *request.RefractiveIndex
+	}
 	if request.LaunchConnector != nil {
 		after.LaunchConnector = strings.TrimSpace(*request.LaunchConnector)
 	}
-	after.RouteStatus = *request.RouteStatus
+	if request.RouteStatus != nil {
+		after.RouteStatus = *request.RouteStatus
+	}
 	err = s.store.Transaction(func(tx *repository.Store) error {
 		if err := tx.Routes.Update(&after); err != nil {
 			return err

@@ -30,6 +30,9 @@ func (h *FiberRouteHandler) List(c *gin.Context) {
 
 func (h *FiberRouteHandler) Create(c *gin.Context) {
 	var request dto.CreateRouteRequest
+	if !bind(c, h.validate, &request) {
+		return
+	}
 	item, err := h.service.Create(request, actor(c))
 	if err != nil {
 		fail(c, err)
@@ -57,6 +60,9 @@ func (h *FiberRouteHandler) Update(c *gin.Context) {
 		return
 	}
 	var request dto.UpdateRouteRequest
+	if !bind(c, h.validate, &request) {
+		return
+	}
 	item, err := h.service.Update(id, request, actor(c))
 	if err != nil {
 		fail(c, err)
